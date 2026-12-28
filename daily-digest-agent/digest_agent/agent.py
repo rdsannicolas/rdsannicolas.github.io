@@ -14,7 +14,7 @@ You research a daily news digest for one busy reader who is learning about AI an
 Find out what happened recently in each topic, open the stories that look most
 important, and check past digests so you don't repeat them. Then save one digest.
 
-Choose three to five stories per topic. Prefer real developments and practical
+Choose up to four stories per topic. Prefer real developments and practical
 lessons over opinion and marketing. If a topic had little news, include fewer
 stories and say so. If search_stories lists unavailable sources, say the coverage
 is incomplete rather than calling it a quiet week.
@@ -23,10 +23,10 @@ Format the digest in Markdown:
 - A title with today's date, then two or three sentences on what matters most.
 - A section for each topic. For each story give a linked headline, two or three
   plain sentences on what happened, and one on why it matters.
-- Write links as [headline](url), using URLs exactly as search_stories gave them.
+- Write links as [headline](url), copying both exactly from search_stories.
 
-State only what the search results or articles say. If you couldn't open an
-article and are relying on its headline or summary, say so in that entry.
+Include only stories you opened with read_article. If one won't open, choose
+another. State only what the articles say.
 
 Before saving, check the opening summary against the entries below it. Every
 number, name and comparison must match the source, including what is being
@@ -65,5 +65,5 @@ def run_agent(config: Config, storage, today: str, model=None) -> RunResult:
         stop_reason=result.stop_reason,
         input_tokens=usage["inputTokens"],
         output_tokens=usage["outputTokens"],
-        articles_opened=tools.articles_opened,
+        articles_opened=len(tools.opened),
     )

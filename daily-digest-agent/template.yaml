@@ -1,0 +1,108 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Daily Digest Agent, stage 2. Runs only when you invoke it.
+
+Parameters:
+  ModelId:
+    Type: String
+    Default: anthropic.claude-sonnet-4-6
+    Description: Must match model_id in config.toml, without the "us." prefix.
+  AlertEmail:
+    Type: String
+    Description: Gets an email when this AWS account's monthly costs near the budget.
+  MonthlyBudget:
+    Type: Number
+    Default: 10
+    Description: Budget for the whole AWS account, in US dollars. It alerts; it does not stop spending.
+
+Resources:
+  DigestBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain # deleting the stack keeps your digests
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  DigestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/
+      Handler: digest_agent.lambda_handler.handler
+      Runtime: python3.13
+      Architectures: [x86_64]
+      MemorySize: 1024
+      Timeout: 600
+      Environment:
+        Variables:
+          DIGEST_BUCKET: !Ref DigestBucket
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0 # a failed run must not quietly run, and bill, again
+      LoggingConfig:
+        LogGroup: !Ref DigestLogs
+      Policies:
+        - Version: "2012-10-17"
+          Statement:
+            - Sid: UseOneModel
+              Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+                - bedrock:InvokeModelWithResponseStream
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.${ModelId}
+                # The "us." profile may send a request to any US region.
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelId}
+            - Sid: ReadAndWriteDigests
+              Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+              Resource: !Sub ${DigestBucket.Arn}/digests/*
+            - Sid: ListDigests
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt DigestBucket.Arn
+              Condition:
+                StringLike:
+                  s3:prefix: digests/*
+
+  DigestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 30
+
+  AccountBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudget
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref AlertEmail
+
+Outputs:
+  BucketName:
+    Value: !Ref DigestBucket
+  FunctionName:
+    Value: !Ref DigestFunction
+  LogGroupName:
+    Value: !Ref DigestLogs

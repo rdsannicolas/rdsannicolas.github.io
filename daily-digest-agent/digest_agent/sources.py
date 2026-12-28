@@ -22,6 +22,7 @@ HN_SEARCH = "https://hn.algolia.com/api/v1/search_by_date"
 HEADERS = {"User-Agent": "daily-digest-agent/0.1"}
 ATTEMPTS = 3
 MIN_ARTICLE_CHARS = 500
+MIN_PAGE_CHARS = 300
 MAX_DOWNLOAD_BYTES = 3_000_000
 MAX_ARTICLE_CHARS = 8_000
 
@@ -195,6 +196,8 @@ def fetch_article(url: str) -> str:
     for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form"]):
         tag.decompose()
     text = _main_text(soup)
+    if len(text) < MIN_PAGE_CHARS:
+        raise ValueError("The page has almost no text; it may need a login or JavaScript")
     if len(text) > MAX_ARTICLE_CHARS:
         text = text[:MAX_ARTICLE_CHARS] + " [article cut off here]"
     return text

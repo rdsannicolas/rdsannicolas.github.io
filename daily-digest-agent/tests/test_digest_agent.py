@@ -1,15 +1,18 @@
 """Offline tests: no network, no AWS, no cost."""
 
+import io
 import json
 
+import boto3
 import httpx
 import pytest
+from botocore.stub import Stubber
 
-from digest_agent import sources, tools
-from digest_agent.agent import run_agent
-from digest_agent.config import load_config
+from digest_agent import lambda_handler, sources, tools
+from digest_agent.agent import RunResult, run_agent
+from digest_agent.config import PROJECT_DIR, load_config
 from digest_agent.sources import Story
-from digest_agent.storage import LocalStorage
+from digest_agent.storage import LocalStorage, S3Storage
 from digest_agent.tools import DigestTools
 from strands.models.model import Model
 
@@ -62,7 +65,7 @@ def kit(config, tmp_path, monkeypatch):
 
 
 def test_agent_researches_and_saves(config, kit, tmp_path):
-    digest = f"# Digest\n\n[News]({URL})"
+    digest = f"# Digest\n\n[{STORY.title}]({URL})"
     model = ScriptedModel(
         [
             ("search_stories", {"topic": "AI Security"}),
@@ -90,24 +93,52 @@ def test_only_found_urls_can_be_read(kit):
         kit.read_article(url="https://evil.example/")
 
 
-def test_article_limit(kit, config):
-    kit.search_stories(topic="ai costs")
-    for _ in range(config.max_articles):
-        kit.read_article(url=URL)
+def test_article_limit_counts_only_opened_articles(kit, config, monkeypatch):
+    def blocked(url):
+        raise httpx.HTTPError("403")
+
+    urls = [f"https://example.com/{n}" for n in range(config.max_articles + 1)]
+    kit.headlines = dict.fromkeys(urls, "News")
+    with monkeypatch.context() as patch:
+        patch.setattr(tools, "fetch_article", blocked)
+        with pytest.raises(httpx.HTTPError):
+            kit.read_article(url=urls[0])
+    assert not kit.opened
+    for url in urls[:-1]:
+        kit.read_article(url=url)
     with pytest.raises(ValueError, match="limit"):
-        kit.read_article(url=URL)
+        kit.read_article(url=urls[-1])
 
 
 @pytest.mark.parametrize(
     "bad",
-    ["[x](https://made-up.example/)", "[x](javascript:alert)", "see https://made-up.example/",
-     f"[x]({URL}/extra)"],
+    [
+        "[x](https://made-up.example/)",
+        "[x](javascript:alert)",
+        "see https://made-up.example/",
+        f"[{STORY.title}]({URL}/extra)",
+        f"[{STORY.title}, half the cost of its predecessor]({URL})",
+    ],
 )
-def test_unknown_links_are_rejected(kit, bad):
+def test_bad_links_are_rejected(kit, bad):
     kit.search_stories(topic="AI Security")
-    with pytest.raises(ValueError, match="links"):
+    kit.read_article(url=URL)
+    with pytest.raises(ValueError, match="Not saved"):
         kit.save_digest(markdown=bad)
     assert kit.saved_to is None
+
+
+def test_unopened_story_is_rejected(kit):
+    kit.search_stories(topic="AI Security")
+    with pytest.raises(ValueError, match="not a story you opened"):
+        kit.save_digest(markdown=f"[{STORY.title}]({URL})")
+
+
+def test_headline_may_contain_brackets_and_other_quotes(kit):
+    kit.headlines = {URL: "AI \u2018costs\u2019 soar [pdf]"}
+    kit.opened = {URL}
+    kit.save_digest(markdown=f"### [AI 'costs' soar [pdf]]({URL})")
+    assert kit.saved_to
 
 
 def test_unknown_topic_is_rejected(kit):
@@ -184,3 +215,45 @@ def test_past_digests_exclude_today(tmp_path):
     for day in ("2026-12-26", "2026-12-27", "2026-12-28"):
         storage.save(day, day)
     assert list(storage.recent(before="2026-12-28")) == ["2026-12-27", "2026-12-26"]
+
+
+def test_s3_storage():
+    storage = S3Storage("bucket", boto3.client("s3", region_name="us-west-2"))
+    with Stubber(storage.client) as s3:
+        s3.add_response(
+            "put_object",
+            {},
+            {
+                "Bucket": "bucket",
+                "Key": "digests/2026-12-28.md",
+                "Body": b"today",
+                "ContentType": "text/markdown; charset=utf-8",
+            },
+        )
+        s3.add_response(
+            "list_objects_v2",
+            {"Contents": [{"Key": f"digests/2026-12-{day}.md"} for day in (26, 27, 28)]},
+            {"Bucket": "bucket", "Prefix": "digests/"},
+        )
+        for day in (27, 26):
+            s3.add_response(
+                "get_object",
+                {"Body": io.BytesIO(str(day).encode())},
+                {"Bucket": "bucket", "Key": f"digests/2026-12-{day}.md"},
+            )
+        assert storage.save("2026-12-28", "today") == "s3://bucket/digests/2026-12-28.md"
+        assert storage.recent("2026-12-28") == {"2026-12-27": "27", "2026-12-26": "26"}
+
+
+def test_lambda_fails_loudly_when_nothing_is_saved(monkeypatch):
+    monkeypatch.setenv("DIGEST_BUCKET", "bucket")
+    monkeypatch.setattr(lambda_handler, "S3Storage", lambda bucket: None)
+    result = RunResult(None, "limit_turns", 1, 1, 0)
+    monkeypatch.setattr(lambda_handler, "run_agent", lambda *args: result)
+    with pytest.raises(RuntimeError, match="limit_turns"):
+        lambda_handler.handler({}, None)
+
+
+def test_template_allows_the_configured_model(config):
+    template = (PROJECT_DIR / "template.yaml").read_text()
+    assert f"Default: {config.model_id.removeprefix('us.')}\n" in template

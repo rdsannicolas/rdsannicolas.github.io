@@ -4,3 +4,7 @@ __pycache__/
 .env
 # Generated digests stay local until we decide to publish them.
 digests/
+# Lambda package, and deploy settings that contain an email address.
+build/
+.aws-sam/
+samconfig.toml
