@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Daily Digest Agent, stage 2. Runs only when you invoke it.
+Description: Daily Digest Agent. Writes a digest every day, saves it to S3 and emails it.
 
 Parameters:
   ModelId:
@@ -9,7 +9,19 @@ Parameters:
     Description: Must match model_id in config.toml, without the "us." prefix.
   AlertEmail:
     Type: String
-    Description: Gets an email when this AWS account's monthly costs near the budget.
+    Description: Sends and receives the daily digest, and gets the budget alerts.
+  DigestTime:
+    Type: String
+    Default: cron(0 7 * * ? *)
+    Description: When to run, in the time zone below. The default is 7:00 AM every day.
+  TimeZone:
+    Type: String
+    Default: America/Los_Angeles
+  Schedule:
+    Type: String
+    Default: ENABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Set to DISABLED to pause the daily run.
   MonthlyBudget:
     Type: Number
     Default: 10
@@ -39,6 +51,18 @@ Resources:
       Environment:
         Variables:
           DIGEST_BUCKET: !Ref DigestBucket
+          DIGEST_EMAIL: !Ref AlertEmail
+          DIGEST_TIMEZONE: !Ref TimeZone
+      Events:
+        EveryDay:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Ref DigestTime
+            ScheduleExpressionTimezone: !Ref TimeZone
+            State: !Ref Schedule
+            RetryPolicy: # only for failing to start; a run that starts is never repeated
+              MaximumRetryAttempts: 3
+              MaximumEventAgeInSeconds: 3600
       EventInvokeConfig:
         MaximumRetryAttempts: 0 # a failed run must not quietly run, and bill, again
       LoggingConfig:
@@ -68,6 +92,16 @@ Resources:
               Condition:
                 StringLike:
                   s3:prefix: digests/*
+            - Sid: SendDigest
+              Effect: Allow
+              Action: ses:SendEmail
+              Resource: !Sub arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${AlertEmail}
+
+  # AWS emails this address a link; digests can't be sent until you click it.
+  DigestEmail:
+    Type: AWS::SES::EmailIdentity
+    Properties:
+      EmailIdentity: !Ref AlertEmail
 
   DigestLogs:
     Type: AWS::Logs::LogGroup

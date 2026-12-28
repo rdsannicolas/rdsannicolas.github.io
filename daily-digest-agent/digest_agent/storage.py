@@ -50,8 +50,8 @@ class S3Storage:
             for item in page.get("Contents", [])
         ]
         earlier = sorted((day for day in days if day < before), reverse=True)[:count]
-        return {day: self._read(day) for day in earlier}
+        return {day: self.read(day) for day in earlier}
 
-    def _read(self, day: str) -> str:
+    def read(self, day: str) -> str:
         reply = self.client.get_object(Bucket=self.bucket, Key=f"{self.PREFIX}{day}.md")
         return reply["Body"].read().decode("utf-8")

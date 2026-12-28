@@ -2,6 +2,7 @@
 
 import io
 import json
+from types import SimpleNamespace
 
 import boto3
 import httpx
@@ -11,6 +12,7 @@ from botocore.stub import Stubber
 from digest_agent import lambda_handler, sources, tools
 from digest_agent.agent import RunResult, run_agent
 from digest_agent.config import PROJECT_DIR, load_config
+from digest_agent.mailer import send_digest, to_html
 from digest_agent.sources import Story
 from digest_agent.storage import LocalStorage, S3Storage
 from digest_agent.tools import DigestTools
@@ -245,13 +247,56 @@ def test_s3_storage():
         assert storage.recent("2026-12-28") == {"2026-12-27": "27", "2026-12-26": "26"}
 
 
-def test_lambda_fails_loudly_when_nothing_is_saved(monkeypatch):
+@pytest.fixture
+def lambda_env(monkeypatch):
     monkeypatch.setenv("DIGEST_BUCKET", "bucket")
-    monkeypatch.setattr(lambda_handler, "S3Storage", lambda bucket: None)
+    monkeypatch.setenv("DIGEST_EMAIL", "me@example.com")
+    monkeypatch.setenv("DIGEST_TIMEZONE", "America/Los_Angeles")
+    storage = SimpleNamespace(read=lambda day: f"digest for {day}")
+    monkeypatch.setattr(lambda_handler, "S3Storage", lambda bucket: storage)
+    sent = []
+    monkeypatch.setattr(lambda_handler, "send_digest", lambda *args: sent.append(args))
+    return sent
+
+
+def test_lambda_emails_the_saved_digest(monkeypatch, lambda_env):
+    def run(config, storage, today):
+        return RunResult(f"s3://bucket/digests/{today}.md", "end_turn", 1, 1, 1)
+
+    monkeypatch.setattr(lambda_handler, "run_agent", run)
+    lambda_handler.handler({}, None)
+    [(address, day, markdown)] = lambda_env
+    assert address == "me@example.com"
+    assert markdown == f"digest for {day}"
+
+
+def test_lambda_fails_loudly_when_nothing_is_saved(monkeypatch, lambda_env):
     result = RunResult(None, "limit_turns", 1, 1, 0)
     monkeypatch.setattr(lambda_handler, "run_agent", lambda *args: result)
     with pytest.raises(RuntimeError, match="limit_turns"):
         lambda_handler.handler({}, None)
+    assert not lambda_env
+
+
+def test_email_is_formatted_and_sent():
+    client = boto3.client("sesv2", region_name="us-west-2")
+    calls = []
+    client.meta.events.register(
+        "provide-client-params.sesv2.SendEmail", lambda params, **_: calls.append(params)
+    )
+    with Stubber(client) as ses:
+        ses.add_response("send_email", {"MessageId": "1"})
+        send_digest("me@example.com", "2026-12-29", f"# Hi\n\n[News]({URL})", client)
+    body = calls[0]["Content"]["Simple"]["Body"]
+    assert "<h1>Hi</h1>" in body["Html"]["Data"]
+    assert f'<a href="{URL}">News</a>' in body["Html"]["Data"]
+    assert calls[0]["Destination"] == {"ToAddresses": ["me@example.com"]}
+
+
+def test_email_drops_html_and_images():
+    html = to_html("<script>bad()</script>\n\n![pixel](https://example.com/p.png)")
+    assert "<script>" not in html
+    assert "<img" not in html
 
 
 def test_template_allows_the_configured_model(config):
