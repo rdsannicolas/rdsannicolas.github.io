@@ -1,0 +1,44 @@
+# What the agent follows, and how much it may spend. Edit freely.
+
+[agent]
+# Claude on Amazon Bedrock. Your AWS account must have access to the model.
+# Cheaper option: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+model_id = "us.anthropic.claude-sonnet-4-6"
+region = "us-west-2"
+lookback_days = 7
+
+[limits]
+turns = 15             # model calls per run
+total_tokens = 200000  # input + output per run; checked between turns, so a run can overshoot a little
+articles = 8           # full articles the agent may open per run
+
+# A story is kept only if its title or summary matches at least one word from
+# EVERY list in `match`. `searches` are sent to Hacker News.
+
+[[topics]]
+name = "AI Costs"
+searches = ["AI costs", "LLM pricing", "inference cost", "AI spending"]
+feeds = [
+    "https://aws.amazon.com/blogs/aws-cloud-financial-management/feed/",
+    "https://www.finops.org/feed/",
+    "https://simonwillison.net/atom/everything/",
+]
+match = [
+    ["AI", "LLM", "LLMs", "GPT", "Claude", "Gemini", "Bedrock", "inference", "tokens"],
+    ["cost", "costs", "price", "prices", "pricing", "spend", "spending", "budget", "cheaper", "expensive", "FinOps"],
+]
+
+[[topics]]
+name = "AI Security"
+searches = ["AI security", "prompt injection", "LLM vulnerability", "AI agent security"]
+feeds = [
+    "https://www.schneier.com/feed/atom/",
+    "https://www.theregister.com/security/headlines.atom",
+    "https://feeds.feedburner.com/TheHackersNews",
+    "https://aws.amazon.com/blogs/security/feed/",
+    "https://simonwillison.net/atom/everything/",
+]
+match = [
+    ["AI", "LLM", "LLMs", "GPT", "Claude", "Gemini", "Copilot", "agentic", "chatbot"],
+    ["security", "vulnerability", "vulnerabilities", "injection", "jailbreak", "exploit", "attack", "attacks", "malware", "breach", "leak"],
+]
