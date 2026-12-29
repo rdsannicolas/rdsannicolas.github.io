@@ -6,6 +6,9 @@
 model_id = "us.anthropic.claude-sonnet-4-6"
 region = "us-west-2"
 lookback_days = 7
+# Sites that usually block the agent, with paywalls or logins. Their stories are
+# never shown to it. "ft.com" also covers "www.ft.com".
+skip_sites = ["ft.com", "reuters.com", "computing.co.uk"]
 
 [limits]
 turns = 15             # model calls per run

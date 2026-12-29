@@ -26,7 +26,7 @@ def main() -> int:
 
     if args.stories:
         for topic in config.topics:
-            stories, _ = find_stories(topic, config.lookback_days)
+            stories, _ = find_stories(topic, config.lookback_days, config.skip_sites)
             print(f"\n{topic.name}: {len(stories)} stories")
             for story in stories:
                 print(f"  {story.published}  {story.title}  [{story.source}]\n    {story.url}")

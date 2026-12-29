@@ -92,7 +92,7 @@ To preview the pages from your local digests: `uv run python -m digest_agent.sit
 
 ## Where things are
 
-- `config.toml`: topics, news sources, model and limits
+- `config.toml`: topics, news sources, sites to skip, model and limits
 - `digest_agent/agent.py`: the agent's instructions and setup
 - `digest_agent/tools.py`: the four tools and their safety rules
 - `digest_agent/sources.py`: finding stories and reading articles

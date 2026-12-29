@@ -20,6 +20,7 @@ class Config:
     model_id: str
     region: str
     lookback_days: int
+    skip_sites: list[str]
     max_turns: int
     max_total_tokens: int
     max_articles: int
@@ -32,6 +33,7 @@ def load_config(path: Path = PROJECT_DIR / "config.toml") -> Config:
         model_id=data["agent"]["model_id"],
         region=data["agent"]["region"],
         lookback_days=data["agent"]["lookback_days"],
+        skip_sites=data["agent"]["skip_sites"],
         max_turns=data["limits"]["turns"],
         max_total_tokens=data["limits"]["total_tokens"],
         max_articles=data["limits"]["articles"],

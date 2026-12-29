@@ -59,7 +59,9 @@ class DigestTools:
         chosen = by_name.get(topic.strip().lower())
         if chosen is None:
             raise ValueError(f"Unknown topic. Choose from: {[t.name for t in self.config.topics]}")
-        stories, failed = find_stories(chosen, self.config.lookback_days)
+        stories, failed = find_stories(
+            chosen, self.config.lookback_days, self.config.skip_sites
+        )
         with self._lock:
             self.headlines.update({story.url: story.title for story in stories})
         return json.dumps(

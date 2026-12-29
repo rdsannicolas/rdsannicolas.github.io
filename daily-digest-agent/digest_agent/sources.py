@@ -9,6 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 import feedparser
 import httpx
@@ -70,6 +71,12 @@ def matches(topic: Topic, text: str) -> bool:
     )
 
 
+def is_skipped(url: str, skip_sites: list[str]) -> bool:
+    """True if the URL is on one of the sites, or on a subdomain of one."""
+    host = (urlsplit(url).hostname or "").rstrip(".")
+    return any(host == site or host.endswith(f".{site}") for site in skip_sites)
+
+
 def _from_hacker_news(queries: list[str], since: float) -> tuple[list[Story], bool]:
     """Search one query at a time so they share a connection.
 
@@ -120,7 +127,7 @@ def _from_feed(url: str, since: float) -> list[Story]:
 
 
 def find_stories(
-    topic: Topic, lookback_days: int, limit: int = 25
+    topic: Topic, lookback_days: int, skip_sites: list[str], limit: int = 25
 ) -> tuple[list[Story], list[str]]:
     """Recent stories on a topic, newest first, and the sources that failed."""
     since = datetime.now(UTC).timestamp() - lookback_days * 86_400
@@ -143,7 +150,11 @@ def find_stories(
 
     if not found and len(failed) == len(topic.feeds) + 1:
         raise RuntimeError(f"Every source failed for {topic.name}")
-    unique = {s.url: s for s in reversed(found) if matches(topic, f"{s.title} {s.summary}")}
+    unique = {
+        s.url: s
+        for s in reversed(found)
+        if matches(topic, f"{s.title} {s.summary}") and not is_skipped(s.url, skip_sites)
+    }
     stories = sorted(unique.values(), key=lambda s: s.published, reverse=True)
     return stories[:limit], failed
 

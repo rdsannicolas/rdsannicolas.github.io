@@ -62,7 +62,7 @@ def config():
 
 @pytest.fixture
 def kit(config, tmp_path, monkeypatch):
-    monkeypatch.setattr(tools, "find_stories", lambda topic, days: ([STORY], ["down.example"]))
+    monkeypatch.setattr(tools, "find_stories", lambda topic, days, skip: ([STORY], ["down.example"]))
     monkeypatch.setattr(tools, "fetch_article", lambda url: "article text")
     return DigestTools(config, LocalStorage(tmp_path), "2026-12-28")
 
@@ -162,10 +162,19 @@ def test_failed_source_is_skipped(config, monkeypatch):
     topic = config.topics[1]
     monkeypatch.setattr(sources, "_from_feed", broken)
     monkeypatch.setattr(sources, "_from_hacker_news", lambda queries, since: ([STORY], True))
-    assert sources.find_stories(topic, 7) == ([STORY], topic.feeds)
+    assert sources.find_stories(topic, 7, []) == ([STORY], topic.feeds)
     monkeypatch.setattr(sources, "_from_hacker_news", lambda queries, since: ([], False))
     with pytest.raises(RuntimeError, match="Every source failed"):
-        sources.find_stories(topic, 7)
+        sources.find_stories(topic, 7, [])
+
+
+def test_skipped_sites_are_never_shown(config, monkeypatch):
+    urls = ["https://www.ft.com/a", "https://FT.com/b", "https://notft.com/c"]
+    found = [Story("AI security news", url, "2026-12-28", "Example") for url in urls]
+    monkeypatch.setattr(sources, "_from_feed", lambda *args: [])
+    monkeypatch.setattr(sources, "_from_hacker_news", lambda queries, since: (found, True))
+    stories, _ = sources.find_stories(config.topics[1], 7, ["ft.com"])
+    assert [story.url for story in stories] == ["https://notft.com/c"]
 
 
 def test_hacker_news_keeps_stories_found_before_a_failure(monkeypatch):
