@@ -22,11 +22,18 @@
     }
     main { width: 100%; max-width: 1400px; }
     h1 {
-      margin: 0 0 3rem;
+      margin: 0 0 1rem;
       font-size: clamp(2.5rem, 8vw, 6.5rem);
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.1;
+    }
+    .job-title {
+      margin: 0 0 3rem;
+      font-size: clamp(1.1rem, 2.5vw, 1.75rem);
+      font-weight: 400;
+      line-height: 1.4;
+      color: var(--muted);
     }
     nav { display: flex; flex-wrap: wrap; gap: 1.25rem; justify-content: center; }
     .btn {
@@ -48,6 +55,7 @@
 <body>
   <main>
     <h1>Roland D. San Nicolas</h1>
+    <p class="job-title">Solutions Engineer</p>
     <nav>
       <a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/in/rdsannicolas">LinkedIn</a>
       <a class="btn" target="_blank" rel="noopener" href="https://github.com/rdsannicolas">GitHub</a>
