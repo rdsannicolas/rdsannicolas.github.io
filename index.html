@@ -50,6 +50,15 @@
     .btn:hover, .btn:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
     .btn.placeholder { color: var(--muted); border-color: #333; border-style: dashed; cursor: default; }
     .btn.placeholder:hover { background: none; color: var(--muted); }
+    .menu { position: relative; }
+    .menu .btn { width: 100%; font-family: inherit; background: none; cursor: pointer; }
+    .menu .btn:hover, .menu .btn:focus-visible, .menu .btn[aria-expanded="true"] { background: var(--accent); color: var(--bg); }
+    /* The top padding bridges the gap so the menu stays open as the mouse moves to it. */
+    .menu-panel { position: absolute; top: 100%; left: 0; min-width: 100%; padding-top: .5rem; z-index: 1; }
+    .menu-panel[hidden] { display: none; }
+    .menu-panel ul { margin: 0; padding: .4rem; list-style: none; background: #0d1117; border: 1px solid #333; border-radius: 10px; }
+    .menu-panel a { display: block; padding: .75rem 1rem; color: var(--text); text-decoration: none; border-radius: 6px; }
+    .menu-panel a:hover, .menu-panel a:focus-visible { background: var(--accent); color: var(--bg); outline: none; }
   </style>
 </head>
 <body>
@@ -59,8 +68,36 @@
     <nav>
       <a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/in/rdsannicolas">LinkedIn</a>
       <a class="btn" target="_blank" rel="noopener" href="https://github.com/rdsannicolas">GitHub</a>
-      <a class="btn" href="daily-digest-agent/">Projects</a>
+      <div class="menu" id="projects">
+        <button class="btn" type="button" aria-expanded="false" aria-controls="projects-panel">Projects</button>
+        <div class="menu-panel" id="projects-panel" hidden>
+          <ul>
+            <!-- To add a project, copy the line below and change its link and name. -->
+            <li><a href="daily-digest-agent/">Daily Digest Agent</a></li>
+          </ul>
+        </div>
+      </div>
     </nav>
   </main>
+  <script>
+    // Opens on mouse hover, tap, or keyboard (Enter/Space); closes on leave, outside tap, or Escape.
+    const menu = document.getElementById('projects');
+    const button = menu.querySelector('button');
+    const panel = menu.querySelector('.menu-panel');
+    const setOpen = open => {
+      panel.hidden = !open;
+      button.setAttribute('aria-expanded', open);
+    };
+    menu.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') setOpen(true); });
+    menu.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') setOpen(false); });
+    button.addEventListener('click', e => setOpen(e.pointerType === 'mouse' || panel.hidden));
+    menu.addEventListener('focusout', e => { if (e.relatedTarget && !menu.contains(e.relatedTarget)) setOpen(false); });
+    document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) setOpen(false); });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || panel.hidden) return;
+      if (panel.contains(document.activeElement)) button.focus();
+      setOpen(false);
+    });
+  </script>
 </body>
 </html>
