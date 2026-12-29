@@ -78,7 +78,8 @@ each page says so.
 One-time setup, after deploying to AWS:
 
 1. In the repository on GitHub, open **Settings > Secrets and variables > Actions > Variables**. Add
-   `DIGEST_BUCKET` and `PUBLISHER_ROLE_ARN`, using `BucketName` and `PublisherRoleArn` from the deployment.
+   `DIGEST_BUCKET` and `PUBLISHER_ROLE_ARN`, pasting the values shown for `BucketName` and
+   `PublisherRoleArn` at the end of the deployment, with no extra spaces.
 2. Open **Settings > Pages** and set **Source** to **GitHub Actions**.
 3. Open **Actions > Publish site** and choose **Run workflow**.
 
@@ -107,4 +108,4 @@ To preview the pages from your local digests: `uv run python -m digest_agent.sit
 - [x] Stage 1: run locally
 - [x] Stage 2: AWS Lambda and S3
 - [x] Stage 3: daily schedule and email
-- [ ] Stage 4: publish digests on this site
+- [x] Stage 4: publish digests on this site
