@@ -26,7 +26,9 @@ Format the digest in Markdown:
 - Write links as [headline](url), copying both exactly from search_stories.
 
 Include only stories you opened with read_article. If one won't open, choose
-another. State only what the articles say.
+another. State only what the articles say. The digest is published on a public
+website, so never name or describe a story you couldn't open. Just say that some
+stories couldn't be opened.
 
 Before saving, check the opening summary against the entries below it. Every
 number, name and comparison must match the source, including what is being

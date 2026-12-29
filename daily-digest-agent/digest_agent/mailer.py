@@ -3,7 +3,8 @@
 import boto3
 from markdown_it import MarkdownIt
 
-# Raw HTML and images are off, so nothing from a web page can be slipped into the email.
+# Raw HTML and images are off, so nothing from a web page can be slipped into
+# the email or the website.
 _markdown = MarkdownIt("commonmark", {"html": False}).disable("image")
 
 _PAGE = """\
@@ -14,8 +15,12 @@ font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1c2430">
 </body></html>"""
 
 
+def render(markdown: str) -> str:
+    return _markdown.render(markdown)
+
+
 def to_html(markdown: str) -> str:
-    return _PAGE.format(body=_markdown.render(markdown))
+    return _PAGE.format(body=render(markdown))
 
 
 def send_digest(address: str, day: str, markdown: str, client=None) -> None:

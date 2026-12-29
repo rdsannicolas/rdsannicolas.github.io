@@ -1,0 +1,62 @@
+# Publishes the whole site, with the digests from S3 added, to GitHub Pages.
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 7 * * *" # after the agent's 7:00 AM run; GitHub may start it late
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    # Does nothing until the setup in daily-digest-agent/README.md is done.
+    if: vars.DIGEST_BUCKET != '' && vars.PUBLISHER_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # lets AWS confirm who is asking, so no AWS key is stored here
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.PUBLISHER_ROLE_ARN }}
+          aws-region: us-west-2
+      - name: Download digests
+        env:
+          DIGEST_BUCKET: ${{ vars.DIGEST_BUCKET }}
+        run: aws s3 cp "s3://$DIGEST_BUCKET/digests/" "$RUNNER_TEMP/digests/" --recursive
+      - name: Build site
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          cd daily-digest-agent
+          uv run --frozen --no-dev python -m digest_agent.site \
+            "$RUNNER_TEMP/digests" "$RUNNER_TEMP/site/daily-digest-agent/digests"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -35,7 +35,8 @@ Digests are saved in `digests/`, which Git ignores.
 ## Deploy to AWS
 
 `template.yaml` creates a Lambda function that runs every day at 7:00 AM Pacific, a private S3 bucket
-for digests, permission to email them to you, a log group, and a monthly budget alert.
+for digests, permission to email them to you, read-only access for GitHub to publish them, a log group,
+and a monthly budget alert.
 
 The package is large, so the easiest place to deploy from is
 [AWS CloudShell](https://console.aws.amazon.com/cloudshell/), in the US West (Oregon) region:
@@ -68,6 +69,26 @@ aws s3 cp s3://BUCKET_NAME/digests/ digests/ --recursive
 
 If you change the model in `config.toml`, change `ModelId` in `template.yaml` too.
 
+## Publish to the website
+
+Each morning a GitHub Action reads the digests from S3, turns them into pages and publishes the whole
+site. It also runs on every push to `main`. **Digests go public without anyone checking them**, and
+each page says so.
+
+One-time setup, after deploying to AWS:
+
+1. In the repository on GitHub, open **Settings > Secrets and variables > Actions > Variables**. Add
+   `DIGEST_BUCKET` and `PUBLISHER_ROLE_ARN`, using `BucketName` and `PublisherRoleArn` from the deployment.
+2. Open **Settings > Pages** and set **Source** to **GitHub Actions**.
+3. Open **Actions > Publish site** and choose **Run workflow**.
+
+- **Remove a digest:** delete its file from the bucket's `digests/` folder, then run the workflow again.
+- **Stop publishing:** disable the workflow on the Actions page. Pages already published stay up.
+- GitHub turns off scheduled workflows after 60 days without activity in the repository. If that
+  happens, turn it back on from the Actions page.
+
+To preview the pages from your local digests: `uv run python -m digest_agent.site digests digests/site`
+
 ## Where things are
 
 - `config.toml`: topics, news sources, model and limits
@@ -76,12 +97,14 @@ If you change the model in `config.toml`, change `ModelId` in `template.yaml` to
 - `digest_agent/sources.py`: finding stories and reading articles
 - `digest_agent/storage.py`: saving digests, locally or in S3
 - `digest_agent/mailer.py`: emailing digests
+- `digest_agent/site.py`: turning digests into web pages
 - `digest_agent/lambda_handler.py`: where Lambda starts the agent
 - `template.yaml`, `build.sh`: the AWS setup and the Lambda package
+- `../.github/workflows/publish-site.yml`: publishing the site
 
 ## Roadmap
 
 - [x] Stage 1: run locally
 - [x] Stage 2: AWS Lambda and S3
-- [ ] Stage 3: daily schedule and email
+- [x] Stage 3: daily schedule and email
 - [ ] Stage 4: publish digests on this site

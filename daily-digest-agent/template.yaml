@@ -26,6 +26,10 @@ Parameters:
     Type: Number
     Default: 10
     Description: Budget for the whole AWS account, in US dollars. It alerts; it does not stop spending.
+  GitHubSubject:
+    Type: String
+    Default: repo:rdsannicolas@13458156/rdsannicolas.github.io@1473842376:ref:refs/heads/main
+    Description: The only GitHub repository and branch that may read digests. The numbers are GitHub's IDs.
 
 Resources:
   DigestBucket:
@@ -133,6 +137,42 @@ Resources:
             - SubscriptionType: EMAIL
               Address: !Ref AlertEmail
 
+  # Lets this repository's GitHub Actions read digests, using short-lived credentials.
+  GitHubLogin:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  PublisherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Ref GitHubLogin
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: ReadDigests
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub ${DigestBucket.Arn}/digests/*
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt DigestBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: digests/*
+
 Outputs:
   BucketName:
     Value: !Ref DigestBucket
@@ -140,3 +180,5 @@ Outputs:
     Value: !Ref DigestFunction
   LogGroupName:
     Value: !Ref DigestLogs
+  PublisherRoleArn:
+    Value: !GetAtt PublisherRole.Arn

@@ -13,6 +13,7 @@ from digest_agent import lambda_handler, sources, tools
 from digest_agent.agent import RunResult, run_agent
 from digest_agent.config import PROJECT_DIR, load_config
 from digest_agent.mailer import send_digest, to_html
+from digest_agent.site import build_site
 from digest_agent.sources import Story
 from digest_agent.storage import LocalStorage, S3Storage
 from digest_agent.tools import DigestTools
@@ -297,6 +298,28 @@ def test_email_drops_html_and_images():
     html = to_html("<script>bad()</script>\n\n![pixel](https://example.com/p.png)")
     assert "<script>" not in html
     assert "<img" not in html
+
+
+def test_site_has_a_labelled_page_per_digest_and_a_list(tmp_path):
+    source, output = tmp_path / "in", tmp_path / "out"
+    source.mkdir()
+    (source / "2026-12-28.md").write_text("# Older")
+    (source / "2026-12-29.md").write_text(f"# Newer {{x}}\n\n[News]({URL})\n\n<script>bad()</script>")
+    (source / "notes.md").write_text("private")
+    assert build_site(source, output) == 2
+    page = (output / "2026-12-29.html").read_text()
+    assert "<h1>Newer {x}</h1>" in page
+    assert f'<a href="{URL}">News</a>' in page
+    assert "Written by an AI agent" in page
+    assert "<script>" not in page
+    index = (output / "index.html").read_text()
+    assert index.index("December 29, 2026") < index.index("December 28, 2026")
+    assert not (output / "notes.html").exists()
+
+
+def test_empty_site_is_not_published(tmp_path):
+    with pytest.raises(RuntimeError, match="No digests"):
+        build_site(tmp_path, tmp_path / "out")
 
 
 def test_template_allows_the_configured_model(config):
