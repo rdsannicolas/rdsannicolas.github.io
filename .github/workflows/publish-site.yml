@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "23 7 * * *" # after the agent's 7:00 AM run; GitHub may start it late
       timezone: America/Los_Angeles
+    # Backups, because GitHub sometimes skips a scheduled run. Extra runs are harmless.
+    - cron: "23 8 * * *"
+      timezone: America/Los_Angeles
+    - cron: "23 10 * * *"
+      timezone: America/Los_Angeles
   workflow_dispatch:
 
 permissions: {}

@@ -72,7 +72,8 @@ If you change the model in `config.toml`, change `ModelId` in `template.yaml` to
 ## Publish to the website
 
 Each morning a GitHub Action reads the digests from S3, turns them into pages and publishes the whole
-site. It also runs on every push to `main`. **Digests go public without anyone checking them**, and
+site. It runs at 7:23 AM Pacific, with backups at 8:23 and 10:23 in case GitHub skips a run, and on
+every push to `main`. **Digests go public without anyone checking them**, and
 each page says so.
 
 One-time setup, after deploying to AWS:
