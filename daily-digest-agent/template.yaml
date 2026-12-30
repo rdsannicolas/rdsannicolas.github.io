@@ -5,7 +5,7 @@ Description: Daily Digest Agent. Writes a digest every day, saves it to S3 and e
 Parameters:
   ModelId:
     Type: String
-    Default: anthropic.claude-sonnet-4-6
+    Default: anthropic.claude-haiku-4-5-20251001-v1:0
     Description: Must match model_id in config.toml, without the "us." prefix.
   AlertEmail:
     Type: String

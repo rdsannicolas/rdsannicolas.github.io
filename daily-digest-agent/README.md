@@ -67,7 +67,21 @@ aws s3 cp s3://BUCKET_NAME/digests/ digests/ --recursive
 - **Remove it:** run `sam delete --stack-name daily-digest-agent --region us-west-2`. The bucket is
   kept so you don't lose your digests.
 
-If you change the model in `config.toml`, change `ModelId` in `template.yaml` too.
+To change the model:
+
+1. Change `model_id` in `config.toml` and `ModelId` in `template.yaml`, then push.
+2. In CloudShell, use the new model once. The first use turns it on for your AWS account, which the
+   Lambda function isn't allowed to do:
+
+   ```bash
+   aws bedrock-runtime converse --region us-west-2 --model-id us.anthropic.claude-haiku-4-5-20251001-v1:0 \
+     --messages '[{"role":"user","content":[{"text":"Say hello"}]}]'
+   ```
+
+   If AWS says the model "is not available for this account", choose another one. AWS limits some
+   newer models to certain accounts.
+3. Deploy again with `ModelId=anthropic.claude-haiku-4-5-20251001-v1:0` added after your email address.
+   Without it, AWS keeps the old model's permission and the agent fails.
 
 ## Publish to the website
 

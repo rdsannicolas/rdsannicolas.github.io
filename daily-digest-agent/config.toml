@@ -2,8 +2,8 @@
 
 [agent]
 # Claude on Amazon Bedrock. Your AWS account must have access to the model.
-# Cheaper option: "us.anthropic.claude-haiku-4-5-20251001-v1:0"
-model_id = "us.anthropic.claude-sonnet-4-6"
+# Stronger, but 3x the price per token: "us.anthropic.claude-sonnet-4-6"
+model_id = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 region = "us-west-2"
 lookback_days = 7
 # Sites that usually block the agent, with paywalls or logins. Their stories are
